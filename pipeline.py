@@ -154,6 +154,8 @@ if __name__ == "__main__":
     print()
     print("  --> Drift caught at source. Poisoned v1 quarantined.")
     print("      Re-anchor issued. Researcher retried with explicit constraint.")
+    print("  Detector: deterministic layer (ConstraintCheck) -- zero LLM calls.")
+    print("      The semantic/LLM layer only fires on genuine ambiguity (not needed here).")
 
     # ── BEAT 3 / 5  --  BLOCKED READ ──────────────────────────
     print()
