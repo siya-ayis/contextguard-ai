@@ -61,7 +61,7 @@ class AuditLog:
         for e in self.events:
             line = f"[{e.action:>12}] {e.key} v{e.version} by {e.producer:<11} status={e.status}"
             if e.reason:
-                line += f"  reason='{e.reason}'"
+                line += f'  reason="{e.reason}"'
             if e.extra:
                 line += f"  {e.extra}"
             lines.append(line)

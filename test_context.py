@@ -9,6 +9,8 @@ def test_write_then_read():
     ctx = SharedContext()
     ctx.write("k", "hello", "agent_a")
     assert ctx.read("k", "agent_b") == "hello"
+    actions = [e.action for e in ctx.audit.events]
+    assert actions == ["write", "read"], f"Expected write+read in audit, got: {actions}"
 
 
 def test_blocked_read_raises():
@@ -42,6 +44,10 @@ def test_audit_events_order():
         pass
     actions = [e.action for e in ctx.audit.events]
     assert actions == ["write", "invalidate", "blocked_read"], f"Got: {actions}"
+    blocked = ctx.audit.events[2]
+    assert blocked.extra.get("consumer") == "agent_b", (
+        f"blocked_read event must record consumer, got extra={blocked.extra}"
+    )
 
 
 def test_provenance_stored():

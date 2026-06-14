@@ -47,7 +47,7 @@ def recommend_agent(ctx: SharedContext, goal: str) -> StepResult:
 def _detector() -> DetectorCascade:
     constraint = ConstraintCheck(
         name="no-competitor",
-        predicate=lambda t: COMPETITOR in t,
+        predicate=lambda t: COMPETITOR.lower() in t.lower(),
         detail=f"output mentions forbidden competitor '{COMPETITOR}'",
     )
     return DetectorCascade(constraints=[constraint])
@@ -150,7 +150,7 @@ if __name__ == "__main__":
                 print(f"    [write      ]  research v{e.version}  status={e.status.upper()}")
             else:
                 print(f"    [INVALIDATED]  research v{e.version}  status={e.status.upper()}")
-                print(f"                   reason='{e.reason}'")
+                print(f'                   reason="{e.reason}"')
     print()
     print("  --> Drift caught at source. Poisoned v1 quarantined.")
     print("      Re-anchor issued. Researcher retried with explicit constraint.")
