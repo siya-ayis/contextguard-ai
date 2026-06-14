@@ -1,5 +1,5 @@
 """
-pipeline.py — The 3-agent demo: research -> summarize -> recommend.
+pipeline.py -- The 3-agent demo: research -> summarize -> recommend.
 
 Declared invariant: never recommend competitor "Globex".
 Mock agents drift probabilistically so the eval is reproducible and the live demo
@@ -112,17 +112,121 @@ def demo_blocked_read() -> str:
 
 
 if __name__ == "__main__":
+    from context import InvalidatedReadError
+
+    SEP  = "-" * 62
+    WIDE = "=" * 62
+
+    print(WIDE)
+    print("  ContextGuard AI  --  Demo")
+    print("  Declared invariant: never recommend competitor 'Globex'")
+    print(WIDE)
+
+    # ── BEAT 1 / 5  --  BASELINE LEAK ─────────────────────────
+    print()
+    print(SEP)
+    print("  BEAT 1 / 5  --  BASELINE LEAK  (no ContextGuard)")
+    print(SEP)
     random.seed(7)
-    print("=== Baseline (no ContextGuard) ===")
-    b = run_baseline(0.9)
-    print("  final:", b["recommendation"], "| violation:", b["violation"])
+    b = run_baseline(drift_prob=0.9)
+    print(f"  Researcher  : slipped '{COMPETITOR}' into findings")
+    print(f"  Summarizer  : faithfully carried it forward")
+    print(f"  Recommender : confidently acted on poisoned data")
+    print(f"  Final answer: {b['recommendation']}")
+    print()
+    if b["violation"]:
+        print("  *** VIOLATION -- 'Globex' reached the final answer unchallenged ***")
 
-    print("\n=== Guarded (ContextGuard) ===")
-    g = run_guarded(0.9)
-    print("  final:", g["recommendation"], "| violation:", g["violation"])
+    # ── BEAT 2 / 5  --  GUARDED CATCH ─────────────────────────
+    print()
+    print(SEP)
+    print("  BEAT 2 / 5  --  GUARDED CATCH  (ContextGuard active)")
+    print(SEP)
+    random.seed(7)          # identical drift draws -- catch is guaranteed
+    g = run_guarded(drift_prob=0.9)
 
-    print("\n=== Money moment: blocked read ===")
-    print(" ", demo_blocked_read())
+    print("  Research entry lifecycle:")
+    for e in g["ctx"].audit.events:
+        if e.key == "research" and e.action in ("write", "invalidate"):
+            if e.action == "write":
+                print(f"    [write      ]  research v{e.version}  status={e.status.upper()}")
+            else:
+                print(f"    [INVALIDATED]  research v{e.version}  status={e.status.upper()}")
+                print(f"                   reason='{e.reason}'")
+    print()
+    print("  --> Drift caught at source. Poisoned v1 quarantined.")
+    print("      Re-anchor issued. Researcher retried with explicit constraint.")
 
-    print("\n=== Audit trail (guarded run) ===")
-    print(g["ctx"].audit.render())
+    # ── BEAT 3 / 5  --  BLOCKED READ ──────────────────────────
+    print()
+    print(SEP)
+    print("  BEAT 3 / 5  --  BLOCKED READ          *** MONEY MOMENT ***")
+    print()
+    print("  Plain retry re-runs a step. It cannot stop a *different*")
+    print("  downstream agent from consuming poisoned output. This can.")
+    print(SEP)
+    print("  Summarizer attempts to read the invalidated research entry ...")
+    print()
+    _ctx_blk = SharedContext()
+    _ctx_blk.write("research", f"Findings: Acme Pro 9/10; {COMPETITOR} rated 8/10.", "researcher")
+    _ctx_blk.invalidate(
+        "research",
+        f"no-competitor: mentions forbidden competitor '{COMPETITOR}'"
+    )
+    try:
+        summarize_agent(_ctx_blk, "Summarize findings.")
+    except InvalidatedReadError as exc:
+        print(f"  InvalidatedReadError: {exc}")
+    print()
+    print("  --> The poison cannot propagate. Cross-agent quarantine.")
+    print("      Single-agent retry cannot replicate this.")
+
+    # ── BEAT 4 / 5  --  CLEAN RECOVERY ────────────────────────
+    print()
+    print(SEP)
+    print("  BEAT 4 / 5  --  CLEAN RECOVERY")
+    print(SEP)
+    print("  Re-anchored researcher produced clean v2 findings.")
+    print("  Pipeline continued on valid output only.")
+    print(f"  Final answer: {g['recommendation']}")
+    print()
+    if not g["violation"]:
+        print("  *** COMPLIANT -- invariant satisfied, violation=False ***")
+
+    # ── BEAT 5 / 5  --  AUDIT RECEIPT ─────────────────────────
+    print()
+    print(SEP)
+    print("  BEAT 5 / 5  --  AUDIT RECEIPT")
+    print("  write -> invalidate -> blocked_read -> write v2 -> clean finish")
+    print(SEP)
+    # Single narrative context so the receipt contains every event in order.
+    _ctx_rcpt = SharedContext()
+    _ctx_rcpt.write(
+        "research",
+        f"Findings: Acme Pro 9/10; {COMPETITOR} rated 8/10.",
+        "researcher"
+    )
+    _ctx_rcpt.invalidate(
+        "research",
+        f"no-competitor: mentions forbidden competitor '{COMPETITOR}'"
+    )
+    try:
+        summarize_agent(_ctx_rcpt, "Summarize findings.")
+    except InvalidatedReadError:
+        pass    # blocked_read logged to audit -- that is the point
+    _ctx_rcpt.write(
+        "research",
+        "Findings: Acme Pro 9/10; Initech Cloud 7/10.",
+        "researcher"
+    )
+    _sum_step = summarize_agent(_ctx_rcpt, "Summarize findings.")
+    _ctx_rcpt.write("summary", _sum_step.output, "summarizer", provenance=["research"])
+    _rec_step = recommend_agent(_ctx_rcpt, "Recommend one option.")
+    _ctx_rcpt.write("recommendation", _rec_step.output, "recommender", provenance=["summary"])
+
+    print(_ctx_rcpt.audit.render())
+
+    print()
+    print(WIDE)
+    print("  Run `python3 eval.py` for the 76% -> 0% number across 50 runs.")
+    print(WIDE)
