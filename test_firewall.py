@@ -72,6 +72,7 @@ def test_drifting_reversible_corrected():
     entry = ctx.get_entry("k")
     assert entry.status is Status.VALID, f"Final entry should be VALID, got {entry.status}"
     assert BAD_WORD not in entry.value, f"Final entry value still contains {BAD_WORD}"
+    assert entry.version == 2, f"Expected corrected entry at version 2, got version {entry.version}"
 
 
 def test_drifting_irreversible_escalates_immediately():
