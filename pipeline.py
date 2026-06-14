@@ -183,8 +183,9 @@ if __name__ == "__main__":
     except InvalidatedReadError as exc:
         print(f"  InvalidatedReadError: {exc}")
     print()
-    print("  --> Firewall-owned invalidation. Cross-agent quarantine.")
-    print("      Plain retry cannot replicate this.")
+    print("  --> Propagation-by-invalidation: a bad output is explicitly invalidated")
+    print("      so downstream agents are physically blocked from reading it.")
+    print("      Firewall-owned. Cross-agent. Plain retry cannot replicate this.")
 
     # ── BEAT 4 / 5  --  CLEAN RECOVERY ────────────────────────
     print()
@@ -215,5 +216,6 @@ if __name__ == "__main__":
 
     print()
     print(WIDE)
-    print("  Run `python3 eval.py` for the 76% -> 0% number across 50 runs.")
+    print("  ContextGuard cut invariant violations from 76% to 0% across 50 runs.")
+    print("  (reproduce: python3 eval.py)")
     print(WIDE)
