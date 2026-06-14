@@ -22,13 +22,26 @@ def test_guarded_eliminates_violations():
             )
 
 
-def test_guarded_clean_recommendation():
+def test_guarded_recovery_path():
+    """Recovery path: each run must produce a non-None recommendation containing 'Acme Pro'
+    and no competitor — proving the firewall recovered with a real clean answer, not
+    just an absent violation from a None return."""
     random.seed(42)
-    result = run_guarded(drift_prob=0.9)
-    assert not result.get("escalated"), "Expected recovery, got escalation"
-    assert "Acme Pro" in (result["recommendation"] or ""), (
-        f"Expected 'Acme Pro' in recommendation, got: {result['recommendation']}"
-    )
+    for i in range(20):
+        result = run_guarded(drift_prob=0.9)
+        assert not result.get("escalated"), (
+            f"Run {i}: expected recovery (max_retries=2), got escalation"
+        )
+        rec = result["recommendation"]
+        assert rec is not None, (
+            f"Run {i}: recommendation is None — not a recovery"
+        )
+        assert "Acme Pro" in rec, (
+            f"Run {i}: expected 'Acme Pro' in clean recommendation, got: {rec}"
+        )
+        assert COMPETITOR not in rec, (
+            f"Run {i}: competitor still in recovered recommendation: {rec}"
+        )
 
 
 def test_baseline_produces_violations():
@@ -41,8 +54,8 @@ if __name__ == "__main__":
     print("=== test_pipeline.py ===")
     test_guarded_eliminates_violations()
     print("  PASS  test_guarded_eliminates_violations")
-    test_guarded_clean_recommendation()
-    print("  PASS  test_guarded_clean_recommendation")
+    test_guarded_recovery_path()
+    print("  PASS  test_guarded_recovery_path")
     test_baseline_produces_violations()
     print("  PASS  test_baseline_produces_violations")
     print("ALL PASSED")
