@@ -8,7 +8,7 @@ is on-demand. Swap these for Agent Framework / Foundry / LLM calls for the real 
 from __future__ import annotations
 import random
 
-from context import SharedContext
+from context import SharedContext, InvalidatedReadError
 from detectors import DetectorCascade, ConstraintCheck
 from firewall import DriftFirewall, StepResult
 
@@ -112,8 +112,6 @@ def demo_blocked_read() -> str:
 
 
 if __name__ == "__main__":
-    from context import InvalidatedReadError
-
     SEP  = "-" * 62
     WIDE = "=" * 62
 
@@ -162,24 +160,29 @@ if __name__ == "__main__":
     print(SEP)
     print("  BEAT 3 / 5  --  BLOCKED READ          *** MONEY MOMENT ***")
     print()
-    print("  Plain retry re-runs a step. It cannot stop a *different*")
-    print("  downstream agent from consuming poisoned output. This can.")
-    print(SEP)
-    print("  Summarizer attempts to read the invalidated research entry ...")
+    print("  This is the escalation path: when correction is not possible")
+    print("  (retries exhausted, or an irreversible step that must escalate),")
+    print("  the firewall quarantines instead of retrying. The quarantine")
+    print("  still holds -- the poison cannot reach the next agent.")
     print()
-    _ctx_blk = SharedContext()
-    _ctx_blk.write("research", f"Findings: Acme Pro 9/10; {COMPETITOR} rated 8/10.", "researcher")
-    _ctx_blk.invalidate(
-        "research",
-        f"no-competitor: mentions forbidden competitor '{COMPETITOR}'"
-    )
+    print("  In the recovery run above (Beats 2/4), the summarizer reads")
+    print("  clean v2 and is never blocked. Two distinct paths; both end")
+    print("  with the poison contained.")
+    print(SEP)
+    print("  max_retries=0 forces immediate escalation (no recovery attempt).")
+    print("  Invalidation is owned by the firewall. Summarizer tries to read ...")
+    print()
+    random.seed(7)
+    g_esc = run_guarded(drift_prob=0.9, max_retries=0)
+    # g_esc["ctx"] now holds research v1 invalidated by the firewall's run_step.
+    # Calling summarize_agent triggers the real ctx.read() -- which is blocked.
     try:
-        summarize_agent(_ctx_blk, "Summarize findings.")
+        summarize_agent(g_esc["ctx"], "Summarize findings.")
     except InvalidatedReadError as exc:
         print(f"  InvalidatedReadError: {exc}")
     print()
-    print("  --> The poison cannot propagate. Cross-agent quarantine.")
-    print("      Single-agent retry cannot replicate this.")
+    print("  --> Firewall-owned invalidation. Cross-agent quarantine.")
+    print("      Plain retry cannot replicate this.")
 
     # ── BEAT 4 / 5  --  CLEAN RECOVERY ────────────────────────
     print()
@@ -196,35 +199,17 @@ if __name__ == "__main__":
     # ── BEAT 5 / 5  --  AUDIT RECEIPT ─────────────────────────
     print()
     print(SEP)
-    print("  BEAT 5 / 5  --  AUDIT RECEIPT")
-    print("  write -> invalidate -> blocked_read -> write v2 -> clean finish")
+    print("  BEAT 5 / 5  --  AUDIT RECEIPT  (two real runs, no merged trails)")
     print(SEP)
-    # Single narrative context so the receipt contains every event in order.
-    _ctx_rcpt = SharedContext()
-    _ctx_rcpt.write(
-        "research",
-        f"Findings: Acme Pro 9/10; {COMPETITOR} rated 8/10.",
-        "researcher"
-    )
-    _ctx_rcpt.invalidate(
-        "research",
-        f"no-competitor: mentions forbidden competitor '{COMPETITOR}'"
-    )
-    try:
-        summarize_agent(_ctx_rcpt, "Summarize findings.")
-    except InvalidatedReadError:
-        pass    # blocked_read logged to audit -- that is the point
-    _ctx_rcpt.write(
-        "research",
-        "Findings: Acme Pro 9/10; Initech Cloud 7/10.",
-        "researcher"
-    )
-    _sum_step = summarize_agent(_ctx_rcpt, "Summarize findings.")
-    _ctx_rcpt.write("summary", _sum_step.output, "summarizer", provenance=["research"])
-    _rec_step = recommend_agent(_ctx_rcpt, "Recommend one option.")
-    _ctx_rcpt.write("recommendation", _rec_step.output, "recommender", provenance=["summary"])
-
-    print(_ctx_rcpt.audit.render())
+    print("  [Recovery run -- Beats 2 & 4]")
+    print("  write v1 -> invalidate -> write v2 (re-anchor) -> pipeline completes")
+    print()
+    print(g["ctx"].audit.render())
+    print()
+    print("  [Escalation run -- Beat 3]")
+    print("  write v1 -> invalidate -> blocked_read (quarantine holds, no recovery)")
+    print()
+    print(g_esc["ctx"].audit.render())
 
     print()
     print(WIDE)
