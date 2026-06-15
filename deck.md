@@ -39,7 +39,7 @@
 
 **Per-step loop:** `observe → detect → decide (reversible?) → act`
 
-- **Detect:** deterministic first (constraint/schema/policy); LLM/Foundry only on genuine ambiguity
+- **Detect:** deterministic layer runs today (constraint/schema/policy, zero LLM calls); semantic layer is a pluggable interface for an LLM/Foundry evaluator, invoked only on ambiguity
 - **Act:** re-anchor + retry (reversible) — quarantine + escalate (irreversible or retries exhausted)
 
 ---
@@ -85,13 +85,13 @@
 
 **Extends the stack — doesn't replace it**
 
-- Foundry evaluators + Agent Framework hooks → feed into ContextGuard's **semantic detector layer**
+- Foundry evaluators + Agent Framework hooks → plug into ContextGuard's **semantic detector interface**
 - ContextGuard is the closed loop that *acts* on those signals
 - Pitch to Microsoft: an add-on control layer, not a competitor
 
-**Roadmap:**
+**Roadmap (next steps, not yet shipped):**
+- Foundry/Agent Framework integration (wire the semantic detector interface — the hook is designed, not connected)
 - Per-step detectors (step-specific constraint configuration)
-- Real LLM agent swap (Agent Framework hook is the integration point)
 - Production context store (thread-safe, persistent, multi-tenant)
 
 ---
