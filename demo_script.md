@@ -143,10 +143,11 @@ are auto-corrected.
 
 ---
 
-**Q5 — What stops it looping forever?**
+**Q5 — How do you tell harmful drift from an agent legitimately adapting?**
 
-Bounded retries and a circuit breaker: on retry exhaustion, the firewall quarantines and
-escalates — tested in `test_firewall.py::test_circuit_breaker_escalates_after_max_retries`.
+We only police explicitly declared invariants — constraints, schemas, the original goal;
+we never judge strategy or reasoning, so if the operator didn't write it down, we don't
+touch it. *(Invite this question — it's the sharpest answer we have.)*
 
 ---
 

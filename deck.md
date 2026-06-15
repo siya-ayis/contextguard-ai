@@ -33,20 +33,14 @@
 
 **Propagation-by-invalidation** ← the differentiator
 
-- Every output lives in a typed, versioned shared context with a `status` field
-- Invalidated entry → downstream `ctx.read()` raises `InvalidatedReadError` — physically unreadable
-- Bad output is quarantined on record; a corrected v2 supersedes it
+- Typed versioned shared context; every output has a `status` (`valid` / `invalidated`)
+- Invalidated entry → `ctx.read()` raises `InvalidatedReadError` — physically unreadable downstream
+- Bad output quarantined on record; corrected v2 supersedes it
 
-**Per-step control loop:**
+**Per-step loop:** `observe → detect → decide (reversible?) → act`
 
-```
-observe → detect → decide (reversible?) → act
-```
-
-- **Detect:** cascade — deterministic first (schema, constraint, policy), LLM only on genuine ambiguity
-- **Act (reversible):** invalidate + re-anchor + retry
-- **Act (irreversible / retries exhausted):** quarantine + escalate — no silent auto-correction
-- **Circuit breaker:** bounded retries, no infinite thrash
+- **Detect:** deterministic first (constraint/schema/policy); LLM/Foundry only on genuine ambiguity
+- **Act:** re-anchor + retry (reversible) — quarantine + escalate (irreversible or retries exhausted)
 
 ---
 
